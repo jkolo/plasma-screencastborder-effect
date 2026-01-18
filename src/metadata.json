@@ -1,0 +1,16 @@
+{
+    "KPlugin": {
+        "Category": "Appearance",
+        "Description": "Show border and controls for active screencast recordings",
+        "Description[en_GB]": "Show border and controls for active screencast recordings",
+        "EnabledByDefault": true,
+        "Icon": "media-record",
+        "License": "GPL",
+        "Name": "Screencast Border",
+        "Name[en_GB]": "Screencast Border"
+    },
+    "X-KDE-ConfigModule": "kwin_screencastborder_config",
+    "org.kde.kwin.effect": {
+        "enabledByDefaultMethod": true
+    }
+}

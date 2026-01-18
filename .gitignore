@@ -1,0 +1,16 @@
+# Build directories
+_build/
+build/
+cmake-build-*/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*~
+
+# Generated files
+*.moc
+moc_*.cpp
+ui_*.h
+qrc_*.cpp

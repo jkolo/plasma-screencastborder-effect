@@ -1,0 +1,5 @@
+File=screencastborder.kcfg
+ClassName=ScreencastBorderConfig
+NameSpace=KWin
+Singleton=true
+Mutators=true

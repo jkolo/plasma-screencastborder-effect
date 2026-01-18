@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+                          http://www.kde.org/standards/kcfg/1.0/kcfg.xsd" >
+    <kcfgfile arg="true"/>
+    <group name="Effect-screencastborder">
+        <entry name="BorderWidth" type="Int">
+            <label>Border line width</label>
+            <tooltip>Width of the border line drawn around the recording region (in pixels)</tooltip>
+            <default>5</default>
+            <min>1</min>
+            <max>20</max>
+        </entry>
+        <entry name="BorderColor" type="Color">
+            <label>Border color</label>
+            <tooltip>Color of the border line drawn around the recording region</tooltip>
+            <default>#ff0000</default>
+        </entry>
+        <entry name="ApplicationSettings" type="String">
+            <label>Per-application border settings</label>
+            <tooltip>Per-application border color settings stored as JSON. Format: {"appname": {"mode": "default|excluded|custom", "color": "#rrggbb"}, ...}</tooltip>
+            <default>{"plasmashell":{"mode":"excluded","color":"#ff0000"},"xdg-desktop-portal":{"mode":"excluded","color":"#ff0000"},"xdg-desktop-portal-kde":{"mode":"excluded","color":"#ff0000"}}</default>
+        </entry>
+        <entry name="ShowStopButton" type="Bool">
+            <label>Show stop button</label>
+            <tooltip>Show an interactive stop button on the top border of screencasts. The button can be dragged along the border and clicked to stop the recording.</tooltip>
+            <default>true</default>
+        </entry>
+    </group>
+</kcfg>
