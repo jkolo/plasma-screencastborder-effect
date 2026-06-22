@@ -28,6 +28,8 @@ class EffectWindow;
 class ScreencastDBusClient;
 class ScreencastButtonController;
 class IStreamTypeHandler;
+class LogicalOutput;
+class Region;
 
 /**
  * @brief Effect that renders colored borders around active screencast streams.
@@ -56,7 +58,7 @@ class IStreamTypeHandler;
  *
  * @see ScreencastManager, ScreencastDBusClient
  */
-class ScreencastBorderEffect : public Effect, public InputEventFilter
+class ScreencastBorderEffect : public Effect
 {
     Q_OBJECT
 
@@ -85,22 +87,27 @@ public:
      * Border rendering is handled by scene graph (OutlinedBorderItem),
      * this method only renders interactive stop buttons as overlays.
      */
-    void paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport, int mask, const QRegion &region, Output *screen) override;
+    void paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport, int mask, const Region &region, LogicalOutput *screen) override;
 
     /**
      * @brief Window rendering hook (no longer draws borders - handled by scene graph).
      */
-    void drawWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const QRegion &region, WindowPaintData &data) override;
+    void drawWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &region, WindowPaintData &data) override;
 
     /**
      * @brief Handles mouse movement for button interaction.
+     *
+     * Invoked by the internal InputEventFilter adaptor. KWin 6.7 added
+     * Effect::pointerMotion()/pointerButton() returning void, which collide with
+     * InputEventFilter's bool versions, so the effect can no longer inherit InputEventFilter
+     * and override both — input filtering is delegated to a composed adaptor instead.
      */
-    bool pointerMotion(PointerMotionEvent *event) override;
+    bool handlePointerMotion(PointerMotionEvent *event);
 
     /**
      * @brief Handles mouse button clicks for button interaction.
      */
-    bool pointerButton(PointerButtonEvent *event) override;
+    bool handlePointerButton(PointerButtonEvent *event);
 
     /**
      * @brief Returns the desired position in the effect chain.
@@ -187,7 +194,12 @@ private:
     std::unordered_map<QString, std::unique_ptr<ButtonItem>> m_buttonItems;
 
     // Track current output being painted (for multi-monitor clipping)
-    Output *m_currentOutput = nullptr;
+    LogicalOutput *m_currentOutput = nullptr;
+
+    // Input filtering is delegated to a composed InputEventFilter adaptor (see handlePointerMotion/
+    // handlePointerButton) because KWin 6.7's Effect and InputEventFilter both declare
+    // pointerMotion()/pointerButton() with incompatible return types.
+    std::unique_ptr<InputEventFilter> m_inputFilter;
 };
 
 } // namespace KWin

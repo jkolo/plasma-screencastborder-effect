@@ -54,10 +54,10 @@ std::optional<ScreencastStreamInfo> OutputStreamHandler::processStream(
 
     // Find the output matching this geometry
     // (We'll connect to its geometryChanged signal in connectSignals)
-    Output *output = nullptr;
+    LogicalOutput *output = nullptr;
     const auto outputs = m_effects->screens();
-    for (Output *out : outputs) {
-        if (out->geometry() == geometry) {
+    for (LogicalOutput *out : outputs) {
+        if (QRect(out->geometry()) == geometry) {
             output = out;
             break;
         }
@@ -104,13 +104,13 @@ void OutputStreamHandler::connectSignals(
         return;
     }
 
-    Output *output = it->output;
+    LogicalOutput *output = it->output;
 
     // Connect to output geometry changes
     // Note: geometryUpdateNeeded signal removed - geometry updates handled automatically
     it->geometryConnection = connect(
         output,
-        &Output::geometryChanged,
+        &LogicalOutput::geometryChanged,
         this,
         [this, path]() {
         // Geometry updates handled automatically by scene graph

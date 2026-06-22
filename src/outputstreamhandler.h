@@ -52,7 +52,7 @@ private:
     // Track signal connections and output references per stream
     struct StreamData
     {
-        QPointer<Output> output;
+        QPointer<LogicalOutput> output;
         QMetaObject::Connection geometryConnection;
     };
     QHash<QString, StreamData> m_streamData;

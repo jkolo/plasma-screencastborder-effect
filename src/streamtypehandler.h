@@ -19,7 +19,7 @@ namespace KWin
 
 class EffectWindow;
 class EffectsHandler;
-class Output;
+class LogicalOutput;
 
 /**
  * @brief Type of screencast stream.

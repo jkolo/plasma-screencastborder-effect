@@ -33,16 +33,11 @@ ButtonItem::ButtonItem(ButtonState *state, Item *parent)
     m_borderColor = QColor(Qt::red);
     m_borderWidth = 5;
 
-    // Create child ImageItem using factory pattern
-    // CRITICAL: Must use scene()->renderer()->createImageItem() to get correct subclass
-    // - OpenGL renderer creates ImageItemOpenGL (has buildQuads() for rendering)
-    // - QPainter renderer creates plain ImageItem (draws directly)
-    // Direct instantiation of ImageItem would fail on OpenGL systems (no buildQuads())
-    if (scene() && scene()->renderer()) {
-        m_imageItem = scene()->renderer()->createImageItem(this);
-    } else {
-        qCWarning(KWIN_SCREENCASTBORDER) << "ButtonItem created without scene/renderer - cannot create ImageItem";
-    }
+    // Create child ImageItem.
+    // KWin 6.7+ unified ImageItem into a single concrete class (buildQuads()/preprocess() moved
+    // into the base), removing ItemRenderer::createImageItem(). Direct construction is now correct
+    // on both the OpenGL and QPainter backends.
+    m_imageItem = std::make_unique<ImageItem>(this);
 
     // Initial render
     updateButton();

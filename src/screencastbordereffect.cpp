@@ -29,9 +29,37 @@
 namespace KWin
 {
 
+namespace
+{
+// KWin 6.7 added Effect::pointerMotion()/pointerButton() (returning void) that collide by
+// signature with InputEventFilter's bool versions. A class can't override both, so the effect
+// no longer inherits InputEventFilter; this adaptor takes that role and forwards to the effect.
+class ScreencastInputFilter : public InputEventFilter
+{
+public:
+    explicit ScreencastInputFilter(ScreencastBorderEffect *effect)
+        : InputEventFilter(InputFilterOrder::ScreenEdge)
+        , m_effect(effect)
+    {
+    }
+
+    bool pointerMotion(PointerMotionEvent *event) override
+    {
+        return m_effect->handlePointerMotion(event);
+    }
+
+    bool pointerButton(PointerButtonEvent *event) override
+    {
+        return m_effect->handlePointerButton(event);
+    }
+
+private:
+    ScreencastBorderEffect *m_effect;
+};
+} // namespace
+
 ScreencastBorderEffect::ScreencastBorderEffect()
     : Effect()
-    , InputEventFilter(InputFilterOrder::ScreenEdge)
 {
     qCDebug(KWIN_SCREENCASTBORDER) << "ScreencastBorderEffect() constructor starting";
 
@@ -80,15 +108,18 @@ ScreencastBorderEffect::ScreencastBorderEffect()
     // Connect to D-Bus service
     m_dbusClient->connectToService();
 
-    // Register input filter
-    input()->installInputEventFilter(this);
+    // Register input filter (composition adaptor; see ScreencastInputFilter)
+    m_inputFilter = std::make_unique<ScreencastInputFilter>(this);
+    input()->installInputEventFilter(m_inputFilter.get());
 
     qCDebug(KWIN_SCREENCASTBORDER) << "ScreencastBorderEffect() constructor complete";
 }
 
 ScreencastBorderEffect::~ScreencastBorderEffect()
 {
-    input()->uninstallInputEventFilter(this);
+    if (m_inputFilter) {
+        input()->uninstallInputEventFilter(m_inputFilter.get());
+    }
     // Handlers automatically cleaned up via unique_ptr
 }
 
@@ -671,7 +702,7 @@ void ScreencastBorderEffect::updateButtonGeometryForStream(const QString &path)
 
     // Find the output containing this geometry to get actual scale
     const auto outputs = effects->screens();
-    for (Output *output : outputs) {
+    for (LogicalOutput *output : outputs) {
         if (output->geometry().intersects(info.geometry)) {
             scale = output->scale();
             break;
@@ -693,7 +724,7 @@ void ScreencastBorderEffect::updateButtonGeometryForStream(const QString &path)
 }
 
 void ScreencastBorderEffect::paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport,
-                                         int mask, const QRegion &region, Output *screen)
+                                         int mask, const Region &region, LogicalOutput *screen)
 {
     // Store current output for use in drawWindow() (multi-monitor clipping)
     m_currentOutput = screen;
@@ -761,7 +792,7 @@ void ScreencastBorderEffect::paintScreen(const RenderTarget &renderTarget, const
 // prePaintWindow() removed - no longer needed with WindowItem parenting
 
 void ScreencastBorderEffect::drawWindow(const RenderTarget &renderTarget, const RenderViewport &viewport,
-                                        EffectWindow *w, int mask, const QRegion &region, WindowPaintData &data)
+                                        EffectWindow *w, int mask, const Region &region, WindowPaintData &data)
 {
     effects->drawWindow(renderTarget, viewport, w, mask, region, data);
 
@@ -769,7 +800,7 @@ void ScreencastBorderEffect::drawWindow(const RenderTarget &renderTarget, const 
     // WindowItem children automatically inherit parent transformations
 }
 
-bool ScreencastBorderEffect::pointerMotion(PointerMotionEvent *event)
+bool ScreencastBorderEffect::handlePointerMotion(PointerMotionEvent *event)
 {
     if (m_activeScreencasts.isEmpty()) {
         return false;
@@ -795,7 +826,7 @@ bool ScreencastBorderEffect::pointerMotion(PointerMotionEvent *event)
     return consumed;
 }
 
-bool ScreencastBorderEffect::pointerButton(PointerButtonEvent *event)
+bool ScreencastBorderEffect::handlePointerButton(PointerButtonEvent *event)
 {
     if (m_activeScreencasts.isEmpty()) {
         return false;
