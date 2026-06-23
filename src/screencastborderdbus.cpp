@@ -22,6 +22,13 @@ namespace
 // 64 is reasonable: typical user unlikely to start >64 recordings simultaneously
 constexpr size_t MAX_PENDING_STREAMS = 64;
 
+// How long to wait for PipeWire consumer detection before showing a border with
+// the default color. The PipeWire graph traversal that resolves ConsumerApp can
+// exceed a few hundred ms (e.g. the portal picker), so keep this generous; a late
+// ConsumerApp is still handled by re-evaluating per-app rules in the effect, this
+// only bounds the worst-case delay before *some* border appears.
+constexpr int CONSUMER_DETECTION_TIMEOUT_MS = 1000;
+
 // Helper to convert string to StreamType enum
 StreamType stringToStreamType(const QString &typeStr)
 {
@@ -249,10 +256,10 @@ void ScreencastDBusClient::onInterfacesAdded(const QDBusObjectPath &objectPath,
         pendingStream.type = type;
         pendingStream.interfaces = interfaces;
 
-        // Set up timeout timer (300ms - enough time for consumer detection, short enough to not be noticeable)
+        // Set up timeout timer - bounds the worst-case wait for consumer detection
         pendingStream.timeoutTimer = new QTimer(this);
         pendingStream.timeoutTimer->setSingleShot(true);
-        pendingStream.timeoutTimer->setInterval(300);
+        pendingStream.timeoutTimer->setInterval(CONSUMER_DETECTION_TIMEOUT_MS);
         connect(pendingStream.timeoutTimer, &QTimer::timeout, this, [this, path]() {
             qCDebug(KWIN_SCREENCASTBORDER) << "Consumer detection timeout for:" << path;
             // Timeout expired - assume consumer is not hidden, emit streamAdded

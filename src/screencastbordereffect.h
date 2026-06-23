@@ -165,6 +165,12 @@ private:
     QColor getColorForApplication(const QString &consumerApp) const;
     bool shouldExcludeApplication(const QString &consumerApp) const;
 
+    // Re-apply per-application color/width to an already-registered stream's
+    // border and button items. Used on reconfigure and when ConsumerApp resolves
+    // after the detection timeout already registered the stream with an empty
+    // consumer (exclusion is handled separately by the caller).
+    void applyAppColorToStream(const QString &path, const ScreencastStreamInfo &info);
+
     // Components
     ScreencastDBusClient *m_dbusClient = nullptr;
     ScreencastButtonController *m_buttonController = nullptr;

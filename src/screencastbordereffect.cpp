@@ -211,39 +211,8 @@ void ScreencastBorderEffect::reconfigure(ReconfigureFlags flags)
                 continue;
             }
 
-            // Get new color for this stream (may have changed due to app settings)
-            QColor newColor = getColorForApplication(info.consumerApp);
-            newColor.setAlpha(240); // Consistent alpha for border/button
-
-            // Update border item if it exists
-            auto borderIt = m_borderItems.find(path);
-            if (borderIt != m_borderItems.end()) {
-                OutlinedBorderItem *borderItem = borderIt->second.get();
-                BorderOutline currentOutline = borderItem->outline();
-
-                // Create new outline with updated color/width (preserve radius)
-                BorderOutline newOutline(m_borderWidth, newColor, currentOutline.radius());
-
-                if (newOutline != currentOutline) {
-                    qCDebug(KWIN_SCREENCASTBORDER) << "Updating border for stream:" << path
-                                                   << "color:" << newColor.name()
-                                                   << "width:" << m_borderWidth;
-                    borderItem->setOutline(newOutline);
-                }
-            }
-
-            // Update button item if it exists
-            auto buttonIt = m_buttonItems.find(path);
-            if (buttonIt != m_buttonItems.end()) {
-                ButtonItem *buttonItem = buttonIt->second.get();
-
-                // Update button styling
-                qCDebug(KWIN_SCREENCASTBORDER) << "Updating button for stream:" << path
-                                               << "color:" << newColor.name()
-                                               << "width:" << m_borderWidth;
-                buttonItem->setBorderColor(newColor);
-                buttonItem->setBorderWidth(m_borderWidth);
-            }
+            // Re-apply per-app color/width to this stream's border and button
+            applyAppColorToStream(path, info);
         }
 
         // Remove newly-filtered streams
@@ -261,6 +230,41 @@ void ScreencastBorderEffect::reconfigure(ReconfigureFlags flags)
     }
 
     effects->addRepaintFull();
+}
+
+void ScreencastBorderEffect::applyAppColorToStream(const QString &path, const ScreencastStreamInfo &info)
+{
+    // Resolve the per-application color for the current consumer and push it to
+    // the existing border/button items (no-op if they haven't been created yet).
+    QColor newColor = getColorForApplication(info.consumerApp);
+    newColor.setAlpha(240); // Consistent alpha for border/button
+
+    auto borderIt = m_borderItems.find(path);
+    if (borderIt != m_borderItems.end()) {
+        OutlinedBorderItem *borderItem = borderIt->second.get();
+        BorderOutline currentOutline = borderItem->outline();
+
+        // Create new outline with updated color/width (preserve radius)
+        BorderOutline newOutline(m_borderWidth, newColor, currentOutline.radius());
+
+        if (newOutline != currentOutline) {
+            qCDebug(KWIN_SCREENCASTBORDER) << "Updating border for stream:" << path
+                                           << "color:" << newColor.name()
+                                           << "width:" << m_borderWidth;
+            borderItem->setOutline(newOutline);
+        }
+    }
+
+    auto buttonIt = m_buttonItems.find(path);
+    if (buttonIt != m_buttonItems.end()) {
+        ButtonItem *buttonItem = buttonIt->second.get();
+
+        qCDebug(KWIN_SCREENCASTBORDER) << "Updating button for stream:" << path
+                                       << "color:" << newColor.name()
+                                       << "width:" << m_borderWidth;
+        buttonItem->setBorderColor(newColor);
+        buttonItem->setBorderWidth(m_borderWidth);
+    }
 }
 
 void ScreencastBorderEffect::onStreamAdded(const QString &path, StreamType type, const QVariantMap &interfaces)
@@ -351,8 +355,21 @@ void ScreencastBorderEffect::onStreamPropertiesChanged(const QString &path, cons
     // Update consumer app if changed
     if (changedProps.contains(QStringLiteral("ConsumerApp"))) {
         QString newConsumerApp = changedProps.value(QStringLiteral("ConsumerApp")).toString();
-        info.consumerApp = newConsumerApp;
-        qCDebug(KWIN_SCREENCASTBORDER) << "Consumer app updated for" << path << ":" << newConsumerApp;
+        if (newConsumerApp != info.consumerApp) {
+            info.consumerApp = newConsumerApp;
+            qCDebug(KWIN_SCREENCASTBORDER) << "Consumer app updated for" << path << ":" << newConsumerApp;
+
+            // The consumer may have resolved only after the detection timeout
+            // already registered this stream with an empty ConsumerApp, so the
+            // per-application rules were never applied. Re-evaluate them now.
+            if (shouldFilterStream(newConsumerApp)) {
+                qCDebug(KWIN_SCREENCASTBORDER) << "Stream now excluded after late consumer detection:"
+                                               << path << newConsumerApp;
+                onStreamRemoved(path); // invalidates 'info' reference - must return
+                return;
+            }
+            applyAppColorToStream(path, info);
+        }
     }
 
     // Update consumer PID if changed (with validation)
